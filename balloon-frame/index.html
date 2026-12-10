@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Balloon letter frame</title>
+<meta name="claude:search" content="A 3D-printable balloon letter name frame builder. Type a name in Hebrew, see puffy balloon letters on a backplate inside a frame in a live 3D view, set sizes and colours, and download the parts as STL files in a zip. Similar to a parametric name-sign configurator for 3D printing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful but tidy workshop tool, like a toy maker's bench
+   IDEA: a nursery wall frame on a printer bed — the 3D model is the picture
+   PICTURE: live 3D frame with puffy balloon letters, large, left/top
+   COLOUR and TYPE: olive balloon green, soft sage, warm white; Varela Round + Rubik (Hebrew)
+   LAYOUT: viewer | control panel; stacks under 860px */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ec,#151812);--panel:light-dark(#ffffff,#1e221a);--ink:light-dark(#20241a,#eef0e6);--mute:light-dark(#66705a,#a4ad96);--line:light-dark(#dcdfd0,#343a2c);--acc:light-dark(#6f8a1f,#b5cc5a);--accInk:light-dark(#fff,#151812);--soft:light-dark(#eef2df,#283020)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Varela Round",Rubik,sans-serif;font-weight:400;margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;gap:12px;padding:12px max(2vw,14px);border-bottom:1px solid var(--line);background:var(--panel)}
+.top h1{font-size:22px;flex:1}
+.top small{color:var(--mute);font-size:13px;display:block;font-family:Rubik}
+.pill{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 390px;height:calc(100vh - 66px);min-height:560px}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr);height:auto}.view{height:62vh;min-height:340px}}
+.view{position:relative;background:radial-gradient(120% 90% at 50% 30%,light-dark(#fbfbf6,#22271d),light-dark(#e7e8dc,#12150f))}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.vbar{position:absolute;top:12px;inset-inline:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;pointer-events:none}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;pointer-events:auto}
+.seg button{border:0;background:none;padding:6px 11px;border-radius:7px;cursor:pointer;font-size:14px;min-height:34px}
+.seg button.on{background:var(--acc);color:var(--accInk)}
+.stats{position:absolute;bottom:12px;inset-inline:12px;display:flex;gap:6px;flex-wrap:wrap}
+.stats span{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:13px;direction:ltr}
+.busy{position:absolute;inset:0;display:none;place-items:center;font-size:15px;color:var(--mute)}
+.busy.on{display:grid}
+</style>
+<header class="top">
+  <h1><span data-t="title"></span><small data-t="sub"></small></h1>
+  <button class="pill" id="lang" aria-label="Language">English</button>
+</header>
+<main class="app">
+<section class="view" id="view">
+  <canvas id="cv"></canvas>
+  <div class="busy" id="busy"><span data-t="building"></span></div>
+  <div class="vbar">
+    <div class="seg" id="modeSeg"><button data-m="asm" class="on" data-t="assembled"></button><button data-m="parts" data-t="parts"></button></div>
+    <div class="seg" id="camSeg"><button data-c="front" data-t="front"></button><button data-c="iso" class="on" data-t="iso"></button><button data-c="side" data-t="side"></button></div>
+  </div>
+  <div class="stats" id="stats"></div>
+</section>
+<style>
+.panel{background:var(--panel);border-inline-start:1px solid var(--line);overflow-y:auto;padding:18px 18px 28px}
+.panel h2{font-size:19px;margin:22px 0 10px}
+.panel h2:first-child{margin-top:0}
+.field{margin:0 0 12px}
+.field label,.lbl{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.txt{width:100%;font-size:26px;font-family:"Varela Round",Rubik;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.num{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;min-height:44px;direction:ltr;text-align:start}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 11px;min-height:40px;cursor:pointer;font-size:14px}
+.chip.on{border-color:var(--acc);background:var(--soft);font-weight:500}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.warn{font-size:14px;background:light-dark(#fff3d6,#3a3016);border-radius:8px;padding:8px 10px;margin:8px 0 0;display:none}
+.warn.on{display:block}
+.avail{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.avail button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font:22px "Varela Round",Rubik;cursor:pointer}
+.sw{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sw input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px;cursor:pointer}
+.sw span{flex:1;font-size:15px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.up{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.up b{font:24px "Varela Round",Rubik;text-align:center}
+.up small{color:var(--mute);font-size:13px}
+.up .acts{display:flex;gap:4px}
+.mini{border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:5px 9px;font-size:13px;cursor:pointer;min-height:34px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:5px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:end;direction:ltr;white-space:nowrap;color:var(--mute)}
+.go{width:100%;margin-top:14px;border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font-size:17px;font-weight:500;min-height:52px;cursor:pointer}
+.go:disabled{opacity:.5;cursor:default}
+.ltr{direction:ltr;unicode-bidi:isolate}
+</style>
+<aside class="panel">
+  <h2 data-t="hText"></h2>
+  <div class="field">
+    <label for="name" data-t="nameLbl"></label>
+    <input id="name" class="txt" value="עופר" maxlength="14" autocomplete="off" spellcheck="false">
+    <div class="avail" id="avail"></div>
+    <p class="note" data-t="availNote"></p>
+    <div class="warn" id="miss"></div>
+  </div>
+
+  <h2 data-t="hLetters"></h2>
+  <div class="field">
+    <span class="lbl" data-t="sizeLbl"></span>
+    <div class="chips" id="fitSeg"><button class="chip on" data-f="auto" data-t="auto"></button><button class="chip" data-f="man" data-t="manual"></button></div>
+  </div>
+  <div class="row2">
+    <div class="field"><label for="lh" data-t="lhLbl"></label><input id="lh" class="num" type="number" min="15" max="150" step="0.5" value="45" disabled></div>
+    <div class="field"><label for="sp" data-t="spLbl"></label><input id="sp" class="num" type="number" min="-10" max="30" step="0.5" value="2"></div>
+  </div>
+  <div class="field">
+    <label for="puff"><span data-t="puffLbl"></span> <span id="puffV" class="ltr"></span></label>
+    <input id="puff" type="range" min="0.55" max="1.2" step="0.05" value="0.85">
+  </div>
+  <div class="field">
+    <span class="lbl" data-t="colMode"></span>
+    <div class="chips" id="colSeg"><button class="chip on" data-k="one" data-t="oneCol"></button><button class="chip" data-k="per" data-t="perCol"></button></div>
+  </div>
+  <div id="letterCols"></div>
+
+  <h2 data-t="hFrame"></h2>
+  <div class="field"><div class="chips" id="sizeSeg"></div></div>
+  <div class="row">
+    <div class="field"><label for="fw" data-t="wLbl"></label><input id="fw" class="num" type="number" min="60" max="400" value="200"></div>
+    <div class="field"><label for="fh" data-t="hLbl"></label><input id="fh" class="num" type="number" min="60" max="400" value="160"></div>
+    <div class="field"><label for="fb" data-t="bLbl"></label><input id="fb" class="num" type="number" min="3" max="30" step="0.5" value="7"></div>
+  </div>
+  <div class="sw"><input type="color" id="cFrame" value="#f6f3ea"><span data-t="frameCol"></span></div>
+  <div class="sw"><input type="color" id="cBack" value="#c9d6b0"><span data-t="backCol"></span></div>
+
+  <h2 data-t="hOwn"></h2>
+  <p class="note" data-t="ownNote" style="margin-top:0"></p>
+  <div id="ups"></div>
+  <input type="file" id="file" accept=".stl" hidden>
+
+  <h2 data-t="hDl"></h2>
+  <div class="field">
+    <label for="bed" data-t="bedLbl"></label>
+    <select id="bed" class="num"><option value="180">A1 mini · 180</option><option value="220">Ender · 220</option><option value="256" selected>P1S / X1 / A1 · 256</option><option value="350">H2D · 350</option></select>
+    <div class="warn" id="bedWarn"></div>
+  </div>
+  <table id="parts"></table>
+  <button class="go" id="dl" data-t="dlBtn"></button>
+  <p class="note" id="dlNote"></p>
+</aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+/* ---------- strings ---------- */
+const T={he:{title:"מסגרת אותיות בלון",sub:"מחולל קבצי STL להדפסה בתלת מימד",building:"בונה מודל…",assembled:"מורכב",parts:"חלקים",front:"חזית",iso:"איזו",side:"צד",
+hText:"טקסט",nameLbl:"שם",availNote:"אותיות זמינות כרגע. לחיצה מוסיפה אות.",hLetters:"אותיות",sizeLbl:"גודל אותיות",auto:"התאמה אוטומטית",manual:"ידני",
+lhLbl:"גובה אות (מ״מ)",spLbl:"רווח בין אותיות (מ״מ)",puffLbl:"נפיחות",colMode:"צבע אותיות",oneCol:"צבע אחד",perCol:"צבע לכל אות",lettersCol:"אותיות",
+hFrame:"מסגרת",wLbl:"רוחב",hLbl:"גובה",bLbl:"עובי שוליים",frameCol:"מסגרת",backCol:"לוח אחורי",hOwn:"הקבצים שלי",
+ownNote:"אפשר להחליף כל אות במודל STL שלך. הקובץ יוקטן להתאמה, החלק השטוח יונח על הלוח.",upload:"העלאה",flip:"היפוך",remove:"הסרה",builtIn:"מובנית",custom:"קובץ שלך",
+hDl:"הורדה",bedLbl:"משטח הדפסה",dlBtn:"הורדת קבצי STL (zip)",dlNoCap:"ההורדה זמינה כשהעמוד פתוח ב-claude.ai.",dlOk:"ההורדה התחילה.",dlNo:"ההורדה בוטלה.",
+missing:"אותיות שעדיין אין להן מודל ולכן דולגו: ",noLetters:"אין עדיין אותיות זמינות בטקסט.",bedBig:"המסגרת גדולה ממשטח ההדפסה.",
+frame:"מסגרת חיצונית",back:"לוח אחורי",letter:"אות",lettersMm:"אותיות",partsN:"חלקים",assembledD:"עומק מורכב"},
+en:{title:"Balloon letter frame",sub:"STL generator for 3D printing",building:"Building model…",assembled:"Assembled",parts:"Parts",front:"Front",iso:"Iso",side:"Side",
+hText:"Text",nameLbl:"Name",availNote:"Letters available right now. Tap one to add it.",hLetters:"Letters",sizeLbl:"Letter size",auto:"Auto fit",manual:"Manual",
+lhLbl:"Letter height (mm)",spLbl:"Letter spacing (mm)",puffLbl:"Puffiness",colMode:"Letter colour",oneCol:"One colour",perCol:"Per letter",lettersCol:"Letters",
+hFrame:"Frame",wLbl:"Width",hLbl:"Height",bLbl:"Border",frameCol:"Frame",backCol:"Backplate",hOwn:"My own files",
+ownNote:"Swap any letter for your own STL. It is scaled to fit and its flat side is placed on the backplate.",upload:"Upload",flip:"Flip",remove:"Remove",builtIn:"Built-in",custom:"Your file",
+hDl:"Download",bedLbl:"Print bed",dlBtn:"Download STL files (zip)",dlNoCap:"Download works when the page is open in claude.ai.",dlOk:"Download started.",dlNo:"Download cancelled.",
+missing:"No model yet for these letters, so they were skipped: ",noLetters:"None of the typed letters are available yet.",bedBig:"The frame is larger than the print bed.",
+frame:"Outer frame",back:"Backplate",letter:"Letter",lettersMm:"letters",partsN:"parts",assembledD:"assembled depth"}};
+let lang="he";
+const t=k=>T[lang][k]??k;
+function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==="he"?"rtl":"ltr";
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  document.getElementById("lang").textContent=lang==="he"?"English":"עברית";renderUps();renderLetterCols();update();}
+
+/* ---------- letter skeletons (em units, y up, [x,y,radius]) — modelled on the 5 sample letters ---------- */
+const LET={
+ "ר":{n:"resh",s:[[[0.22,0.78,0.21],[0.47,0.80,0.20],[0.60,0.73,0.18],[0.62,0.42,0.17],[0.62,0.17,0.17]]]},
+ "ו":{n:"vav",s:[[[0.19,0.80,0.18],[0.215,0.50,0.19],[0.23,0.20,0.19]]]},
+ "י":{n:"yud",s:[[[0.19,0.80,0.185],[0.195,0.585,0.185]]]},
+ "פ":{n:"pe",s:[[[0.47,0.57,0.11],[0.30,0.58,0.15],[0.18,0.68,0.17],[0.28,0.84,0.16],[0.52,0.87,0.14],[0.76,0.78,0.15],[0.86,0.52,0.15],[0.80,0.28,0.17],[0.58,0.17,0.18],[0.32,0.19,0.19]]]},
+ "ע":{n:"ayin",s:[[[0.88,0.84,0.15],[0.89,0.55,0.15],[0.86,0.30,0.16],[0.75,0.16,0.17],[0.55,0.14,0.18],[0.36,0.18,0.19],[0.19,0.22,0.19]],
+                  [[0.37,0.84,0.16],[0.39,0.60,0.15],[0.47,0.36,0.15],[0.56,0.22,0.16]]]}
+};
+function sampleStroke(p,sub=10){if(p.length<2)return p.slice();const o=[];
+ for(let i=0;i<p.length-1;i++){const a=p[i-1]||p[i],b=p[i],c=p[i+1],d=p[i+2]||p[i+1];
+  for(let s=0;s<sub;s++){const u=s/sub,u2=u*u,u3=u2*u,q=[];
+   for(let k=0;k<3;k++)q.push(0.5*((2*b[k])+(-a[k]+c[k])*u+(2*a[k]-5*b[k]+4*c[k]-d[k])*u2+(-a[k]+3*b[k]-3*c[k]+d[k])*u3));o.push(q);}}
+ o.push(p[p.length-1].slice());return o;}
+for(const ch in LET){const L=LET[ch];L.sm=L.s.map(s=>sampleStroke(s));let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+ L.sm.flat().forEach(([x,y,r])=>{x0=Math.min(x0,x-r);x1=Math.max(x1,x+r);y0=Math.min(y0,y-r);y1=Math.max(y1,y+r)});Object.assign(L,{x0,x1,y0,y1});}
+
+/* ---------- balloon field + surface nets ---------- */
+const ZC=0.3;
+function letterGeo(L,H,vox,puff){
+ const st=L.sm.map(s=>s.map(([x,y,r])=>[x*H,y*H,r*H]));let rmax=0;st.flat().forEach(p=>rmax=Math.max(rmax,p[2]));
+ const pad=2*vox,ox=L.x0*H-pad,oy=L.y0*H-pad,oz=-pad,top=(ZC+puff)*rmax+pad;
+ const nx=Math.ceil((L.x1*H+pad-ox)/vox),ny=Math.ceil((L.y1*H+pad-oy)/vox),nz=Math.ceil((top-oz)/vox);
+ const NX=nx+1,NY=ny+1,NZ=nz+1,S=st.length,cols=NX*NY;
+ const D=new Float32Array(S*cols),R=new Float32Array(S*cols);
+ for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const px=ox+i*vox,py=oy+j*vox,c=j*NX+i;
+  for(let s=0;s<S;s++){const pts=st[s];let best=1e9,bd=0,br=0;
+   for(let q=0;q<pts.length-1;q++){const a=pts[q],b=pts[q+1],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1e-9;
+    let u=((px-a[0])*dx+(py-a[1])*dy)/l2;u=u<0?0:u>1?1:u;const ex=px-a[0]-u*dx,ey=py-a[1]-u*dy,d=Math.sqrt(ex*ex+ey*ey),r=a[2]+(b[2]-a[2])*u;
+    if(d-r<best){best=d-r;bd=d;br=r}}
+   D[s*cols+c]=bd;R[s*cols+c]=br;}}
+ const k=0.09*H,F=new Float32Array(NX*NY*NZ);
+ for(let kz=0;kz<NZ;kz++){const z=oz+kz*vox;
+  for(let c=0;c<cols;c++){let f=1e9;
+   for(let s=0;s<S;s++){const d=D[s*cols+c],r=R[s*cols+c],zz=(z-ZC*r)/puff,g=Math.sqrt(d*d+zz*zz)-r;
+    if(f===1e9)f=g;else{const h=Math.max(k-Math.abs(f-g),0)/k;f=Math.min(f,g)-h*h*k*0.25;}}
+   F[kz*cols+c]=Math.max(f,-z);}}
+ return nets(F,NX,NY,NZ,ox,oy,oz,vox);}
+
+const CORN=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]];
+const EDG=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+function nets(F,NX,NY,NZ,ox,oy,oz,v){
+ const id=(i,j,k)=>(k*NY+j)*NX+i,cx=NX-1,cy=NY-1,cz=NZ-1,cid=(i,j,k)=>(k*cy+j)*cx+i;
+ const vi=new Int32Array(cx*cy*cz).fill(-1),pos=[],idx=[],val=new Float32Array(8);
+ for(let k=0;k<cz;k++)for(let j=0;j<cy;j++)for(let i=0;i<cx;i++){let m=0;
+  for(let q=0;q<8;q++){const c=CORN[q];val[q]=F[id(i+c[0],j+c[1],k+c[2])];if(val[q]<0)m|=1<<q;}
+  if(m===0||m===255)continue;let sx=0,sy=0,sz=0,n=0;
+  for(const[a,b]of EDG){if((val[a]<0)===(val[b]<0))continue;const u=val[a]/(val[a]-val[b]),A=CORN[a],B=CORN[b];
+   sx+=A[0]+(B[0]-A[0])*u;sy+=A[1]+(B[1]-A[1])*u;sz+=A[2]+(B[2]-A[2])*u;n++;}
+  vi[cid(i,j,k)]=pos.length/3;pos.push(ox+(i+sx/n)*v,oy+(j+sy/n)*v,oz+(k+sz/n)*v);}
+ const quad=(a,b,c,d,inside)=>{if(a<0||b<0||c<0||d<0)return;if(inside)idx.push(a,b,c,a,c,d);else idx.push(a,c,b,a,d,c);};
+ for(let k=1;k<cz;k++)for(let j=1;j<cy;j++)for(let i=0;i<cx;i++){const f0=F[id(i,j,k)],f1=F[id(i+1,j,k)];if((f0<0)===(f1<0))continue;
+  quad(vi[cid(i,j-1,k-1)],vi[cid(i,j,k-1)],vi[cid(i,j,k)],vi[cid(i,j-1,k)],f0<0);}
+ for(let k=1;k<cz;k++)for(let j=0;j<cy;j++)for(let i=1;i<cx;i++){const f0=F[id(i,j,k)],f1=F[id(i,j+1,k)];if((f0<0)===(f1<0))continue;
+  quad(vi[cid(i-1,j,k-1)],vi[cid(i-1,j,k)],vi[cid(i,j,k)],vi[cid(i,j,k-1)],f0<0);}
+ for(let k=0;k<cz;k++)for(let j=1;j<cy;j++)for(let i=1;i<cx;i++){const f0=F[id(i,j,k)],f1=F[id(i,j,k+1)];if((f0<0)===(f1<0))continue;
+  quad(vi[cid(i-1,j-1,k)],vi[cid(i,j-1,k)],vi[cid(i,j,k)],vi[cid(i-1,j,k)],f0<0);}
+ let vol=0;for(let q=0;q<idx.length;q+=3){const a=idx[q]*3,b=idx[q+1]*3,c=idx[q+2]*3;
+  vol+=pos[a]*(pos[b+1]*pos[c+2]-pos[b+2]*pos[c+1])-pos[a+1]*(pos[b]*pos[c+2]-pos[b+2]*pos[c])+pos[a+2]*(pos[b]*pos[c+1]-pos[b+1]*pos[c]);}
+ if(vol<0)for(let q=0;q<idx.length;q+=3){const s=idx[q+1];idx[q+1]=idx[q+2];idx[q+2]=s;}
+ const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g;}
+
+/* ---------- frame parts ---------- */
+function rrect(w,h,r){const s=new THREE.Shape(),x=-w/2,y=-h/2;r=Math.max(0.01,Math.min(r,w/2-0.01,h/2-0.01));
+ s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+ s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s;}
+function ring(w,h,b,r,z0,z1){const s=rrect(w,h,r);const hole=rrect(w-2*b,h-2*b,Math.max(1,r-b));s.holes.push(hole);
+ const g=new THREE.ExtrudeGeometry(s,{depth:z1-z0,bevelEnabled:false,curveSegments:8});g.translate(0,0,z0);return g;}
+const LEDGE=1.6,LIP=3,FD=9,BT=3,CL=0.25;
+function frameGeo(W,H,b){const parts=[ring(W,H,b,5,0,FD),ring(W-2*b+0.8,H-2*b+0.8,LIP+0.4,Math.max(1,5-b),0,LEDGE)];
+ return mergeGeos(parts);}
+function backGeo(W,H,b){const s=rrect(W-2*b-2*CL,H-2*b-2*CL,Math.max(1,5-b));const g=new THREE.ExtrudeGeometry(s,{depth:BT,bevelEnabled:false,curveSegments:8});g.translate(0,0,LEDGE);return g;}
+function mergeGeos(gs){const arr=[];gs.forEach(g=>{const n=g.index?g.toNonIndexed():g;arr.push(...n.attributes.position.array)});
+ const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();return g;}
+
+/* ---------- user STL ---------- */
+const custom={};
+function parseSTL(buf){const dv=new DataView(buf);let tris=[];
+ if(buf.byteLength>84){const n=dv.getUint32(80,true);if(84+n*50===buf.byteLength){for(let i=0;i<n;i++){const o=84+i*50+12;for(let k=0;k<9;k++)tris.push(dv.getFloat32(o+k*4,true));}return tris;}}
+ const txt=new TextDecoder().decode(buf),re=/vertex\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)/g;let m;while((m=re.exec(txt)))tris.push(+m[1],+m[2],+m[3]);return tris;}
+function prepCustom(arr,flip){const p=arr.slice(),n=p.length/3;let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+ for(let i=0;i<n;i++)for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],p[i*3+k]);mx[k]=Math.max(mx[k],p[i*3+k]);}
+ const ext=mx.map((v,k)=>v-mn[k]),th=ext.indexOf(Math.min(...ext));
+ // proper rotations only (no mirroring): thin axis becomes Z
+ const map=th===2?(a,b,c)=>[a,b,c]:th===1?(a,b,c)=>[a,c,ext[1]-b]:(a,b,c)=>[b,c,a];
+ const E=map(ext[0],ext[1],ext[2]).map(Math.abs);if(th===1)E[2]=ext[1];
+ const out=new Float32Array(p.length);for(let i=0;i<n;i++){let[x,y,z]=map(p[i*3]-mn[0],p[i*3+1]-mn[1],p[i*3+2]-mn[2]);
+  if(flip){z=E[2]-z;x=E[0]-x;}out[i*3]=x;out[i*3+1]=y;out[i*3+2]=z;}
+ return{pos:out,w:E[0],h:E[1]};}
+
+/* ---------- three scene ---------- */
+const cv=document.getElementById("cv"),view=document.getElementById("view");
+const R3=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R3.setPixelRatio(Math.min(2,devicePixelRatio));
+R3.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,1,5000);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a8f7a,0.75));
+const sun=new THREE.DirectionalLight(0xffffff,0.75);sun.position.set(-120,200,260);scene.add(sun);
+const fill=new THREE.DirectionalLight(0xffffff,0.3);fill.position.set(200,-100,150);scene.add(fill);
+const ctr=new THREE.OrbitControls(cam,cv);ctr.enableDamping=true;
+const root=new THREE.Group();scene.add(root);
+const mat=c=>new THREE.MeshStandardMaterial({color:new THREE.Color(c).convertSRGBToLinear(),roughness:0.55,metalness:0});
+function resize(){const w=view.clientWidth,h=view.clientHeight;R3.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+const ro=new ResizeObserver(resize);ro.observe(view);
+(function loop(){ctr.update();R3.render(scene,cam);requestAnimationFrame(loop)})();
+
+/* ---------- state ---------- */
+const $=id=>document.getElementById(id);
+const PAL=["#9db04a","#f2a7b8","#8cc7e8","#f3d36b","#b9a4e0","#f4a66b"];
+let fit="auto",colMode="one",letterCol="#9db04a",perCols={},mode="asm",camView="iso",current=null,cache={};
+const SIZES=[[150,120],[200,160],[250,200],[300,240]];
+$("sizeSeg").innerHTML=SIZES.map(([w,h])=>`<button class="chip${w===200?" on":""}" data-w="${w}" data-h="${h}"><span class="ltr">${w} × ${h}</span></button>`).join("");
+$("avail").innerHTML=Object.keys(LET).map(c=>`<button data-c="${c}" aria-label="${c}">${c}</button>`).join("");
+
+function chars(){const raw=[...$("name").value];const he=raw.some(c=>/[֐-׿]/.test(c));
+ const out=[],miss=new Set();raw.forEach(c=>{if(c===" ")out.push(" ");else if(LET[c])out.push(c);else miss.add(c)});
+ return{list:he?out.reverse():out,miss:[...miss]};}
+function geoFor(ch,H,vox,puff){if(custom[ch]){const c=custom[ch],L=LET[ch],s=(L.y1-L.y0)*H/c.h,g=new THREE.BufferGeometry();
+  const p=new Float32Array(c.pos.length);for(let i=0;i<p.length;i+=3){p[i]=c.pos[i]*s;p[i+1]=c.pos[i+1]*s+L.y0*H;p[i+2]=c.pos[i+2]*s;}
+  g.setAttribute("position",new THREE.BufferAttribute(p,3));g.computeVertexNormals();return{g,w:c.w*s,x0:0};}
+ const key=[ch,H.toFixed(2),vox.toFixed(3),puff].join("|");if(!cache[key])cache[key]=letterGeo(LET[ch],H,vox,puff);
+ return{g:cache[key],w:(LET[ch].x1-LET[ch].x0)*H,x0:LET[ch].x0*H};}
+function emW(ch){if(ch===" ")return 0.35;const L=LET[ch];if(custom[ch])return custom[ch].w/custom[ch].h*(L.y1-L.y0);return L.x1-L.x0;}
+
+function layout(){const W=+$("fw").value||200,Hf=+$("fh").value||160,b=+$("fb").value||7,sp=+$("sp").value||0;
+ const {list,miss}=chars(),letters=list.filter(c=>c!==" ");
+ const iw=W-2*b-14,ih=Hf-2*b-14;let y0=1e9,y1=-1e9;letters.forEach(c=>{y0=Math.min(y0,LET[c].y0);y1=Math.max(y1,LET[c].y1)});
+ const sumW=list.reduce((a,c)=>a+emW(c),0);let H=+$("lh").value||45;
+ if(fit==="auto"&&letters.length){H=Math.min((iw-sp*(list.length-1))/sumW,ih/(y1-y0),120);H=Math.max(10,Math.floor(H*2)/2);$("lh").value=H;}
+ return{W,Hf,b,sp,list,miss,letters,H,y0,y1};}
+
+function build(hi){const P=layout(),puff=+$("puff").value,vox=hi?Math.max(0.3,P.H/110):Math.max(0.5,P.H/42);
+ const items=[];const total=P.list.reduce((a,c)=>a+emW(c)*P.H,0)+P.sp*(P.list.length-1);let x=-total/2;
+ const yOff=-((P.y0+P.y1)/2)*P.H,z0=LEDGE+BT;let n=0;
+ P.list.forEach(c=>{if(c===" "){x+=emW(" ")*P.H+P.sp;return;}const r=geoFor(c,P.H,vox,puff);
+  items.push({ch:c,i:n++,g:r.g,pos:[x-r.x0,yOff,z0]});x+=r.w+P.sp;});
+ return{P,puff,items,frame:frameGeo(P.W,P.Hf,P.b),back:backGeo(P.W,P.Hf,P.b)};}
+
+function colorOf(i){return colMode==="one"?letterCol:(perCols[i]||PAL[i%PAL.length]);}
+function render(){root.clear();const m=current;if(!m)return;const ex=mode==="parts";
+ const f=new THREE.Mesh(m.frame,mat($("cFrame").value));root.add(f);
+ const bk=new THREE.Mesh(m.back,mat($("cBack").value));bk.position.z=ex?30:0;root.add(bk);
+ m.items.forEach(it=>{const me=new THREE.Mesh(it.g,mat(colorOf(it.i)));me.position.set(it.pos[0],it.pos[1],it.pos[2]+(ex?60:0));root.add(me);});}
+
+function setCam(v){camView=v;const P=current?current.P:{W:200,Hf:160};const d=Math.max(P.W,P.Hf)*2.3;ctr.target.set(0,0,8);
+ const p=v==="front"?[0,0,d]:v==="side"?[d*0.92,d*0.12,d*0.38]:[d*0.45,d*0.4,d*0.78];cam.position.set(...p);cam.lookAt(ctr.target);ctr.update();
+ document.querySelectorAll("#camSeg button").forEach(b=>b.classList.toggle("on",b.dataset.c===v));}
+
+function bbox(g){g.computeBoundingBox();const b=g.boundingBox;return[b.max.x-b.min.x,b.max.y-b.min.y,b.max.z-b.min.z];}
+const fmt=a=>a.map(v=>v.toFixed(1)).join(" × ");
+function info(){const m=current;if(!m)return;const P=m.P,depth=LEDGE+BT+(m.items.length?Math.max(...m.items.map(i=>bbox(i.g)[2])):0);
+ $("stats").innerHTML=[`${P.W} × ${P.Hf} mm`,`${P.H.toFixed(1)} mm ${t("lettersMm")}`,`${m.items.length+2} ${t("partsN")}`,`${Math.max(FD,depth).toFixed(1)} mm ${t("assembledD")}`].map(s=>`<span>${s}</span>`).join("");
+ const rows=[[t("frame"),fmt(bbox(m.frame))],[t("back"),fmt(bbox(m.back))],...m.items.map(i=>[`${t("letter")} ${i.ch}`,fmt(bbox(i.g))])];
+ $("parts").innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]} mm</td></tr>`).join("");
+ const bed=+$("bed").value;$("bedWarn").textContent=t("bedBig");$("bedWarn").classList.toggle("on",Math.max(P.W,P.Hf)>bed);
+ const mw=$("miss");if(P.miss.length){mw.textContent=t("missing")+P.miss.join(" ");mw.classList.add("on")}else if(!P.letters.length){mw.textContent=t("noLetters");mw.classList.add("on")}else mw.classList.remove("on");
+ $("dl").disabled=!P.letters.length||!dl;}
+
+let timer=null,firstCam=true;
+function update(){clearTimeout(timer);$("busy").classList.add("on");timer=setTimeout(()=>{current=build(false);render();info();$("busy").classList.remove("on");if(firstCam){setCam("iso");firstCam=false}},30);}
+
+function renderLetterCols(){const {list}=chars();const ls=list.filter(c=>c!==" ");
+ $("letterCols").innerHTML=colMode==="one"?`<div class="sw"><input type="color" id="lc1" value="${letterCol}"><span>${t("lettersCol")}</span></div>`
+  :ls.map((c,i)=>`<div class="sw"><input type="color" data-i="${i}" value="${perCols[i]||PAL[i%PAL.length]}"><span>${t("letter")} ${c}</span></div>`).join("");}
+let upCh=null;
+function renderUps(){$("ups").innerHTML=Object.keys(LET).map(c=>`<div class="up"><b>${c}</b><small>${custom[c]?t("custom"):t("builtIn")}</small><span class="acts">
+ <button class="mini" data-up="${c}">${t("upload")}</button>${custom[c]?`<button class="mini" data-flip="${c}">${t("flip")}</button><button class="mini" data-rm="${c}">${t("remove")}</button>`:""}</span></div>`).join("");}
+
+/* ---------- events ---------- */
+$("lang").onclick=()=>{lang=lang==="he"?"en":"he";applyLang()};
+$("name").addEventListener("input",()=>{renderLetterCols();update()});
+$("avail").onclick=e=>{const b=e.target.closest("button");if(!b)return;const n=$("name");if(n.value.length<14){n.value+=b.dataset.c;renderLetterCols();update();}};
+$("fitSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;fit=b.dataset.f;[...$("fitSeg").children].forEach(x=>x.classList.toggle("on",x===b));$("lh").disabled=fit==="auto";update()};
+$("colSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;colMode=b.dataset.k;[...$("colSeg").children].forEach(x=>x.classList.toggle("on",x===b));renderLetterCols();render()};
+$("letterCols").addEventListener("input",e=>{if(e.target.id==="lc1")letterCol=e.target.value;else perCols[e.target.dataset.i]=e.target.value;render()});
+$("sizeSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("fw").value=b.dataset.w;$("fh").value=b.dataset.h;[...$("sizeSeg").children].forEach(x=>x.classList.toggle("on",x===b));update();setCam(camView)};
+["fw","fh","fb","lh","sp"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="fw"||id==="fh")[...$("sizeSeg").children].forEach(x=>x.classList.toggle("on",x.dataset.w===$("fw").value&&x.dataset.h===$("fh").value));update()}));
+$("puff").addEventListener("input",()=>{$("puffV").textContent=(+$("puff").value).toFixed(2);update()});$("puffV").textContent="0.85";
+["cFrame","cBack"].forEach(id=>$(id).addEventListener("input",render));
+$("bed").onchange=info;
+$("modeSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;mode=b.dataset.m;[...$("modeSeg").children].forEach(x=>x.classList.toggle("on",x===b));render()};
+$("camSeg").onclick=e=>{const b=e.target.closest("button");if(b)setCam(b.dataset.c)};
+$("ups").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.up){upCh=b.dataset.up;$("file").value="";$("file").click();}
+ if(b.dataset.flip){const c=custom[b.dataset.flip];Object.assign(c,prepCustom(c.raw,!c.flip),{flip:!c.flip,raw:c.raw});update();}
+ if(b.dataset.rm){delete custom[b.dataset.rm];renderUps();update();}};
+$("file").onchange=async()=>{const f=$("file").files[0];if(!f||!upCh)return;const raw=parseSTL(await f.arrayBuffer());if(raw.length<9)return;
+ custom[upCh]=Object.assign(prepCustom(raw,false),{raw,flip:false});renderUps();update();};
+
+/* ---------- STL export ---------- */
+function stl(g,off){const n=g.index?g.toNonIndexed():g,p=n.attributes.position.array,tc=p.length/9,buf=new ArrayBuffer(84+tc*50),dv=new DataView(buf);
+ dv.setUint32(80,tc,true);for(let i=0;i<tc;i++){const o=84+i*50,a=i*9;const v=[0,1,2].map(k=>[p[a+k*3]+off[0],p[a+k*3+1]+off[1],p[a+k*3+2]+off[2]]);
+  const ux=v[1][0]-v[0][0],uy=v[1][1]-v[0][1],uz=v[1][2]-v[0][2],wx=v[2][0]-v[0][0],wy=v[2][1]-v[0][1],wz=v[2][2]-v[0][2];
+  let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;const l=Math.hypot(nx,ny,nz)||1;[nx/l,ny/l,nz/l].forEach((x,k)=>dv.setFloat32(o+k*4,x,true));
+  v.forEach((q,j)=>q.forEach((x,k)=>dv.setFloat32(o+12+j*12+k*4,x,true)));}
+ return buf;}
+const dl=true;
+$("dl").onclick=async()=>{$("busy").classList.add("on");await new Promise(r=>setTimeout(r,30));
+ const m=build(true),zip=new JSZip(),bb=g=>{g.computeBoundingBox();return g.boundingBox};
+ zip.file("outer_frame.stl",stl(m.frame,[0,0,0]));const b=bb(m.back);zip.file("backplate.stl",stl(m.back,[0,0,-b.min.z]));
+ m.items.forEach((it,i)=>{const q=bb(it.g);zip.file(`letter_${String(i+1).padStart(2,"0")}_${LET[it.ch].n}.stl`,stl(it.g,[-q.min.x,-q.min.y,-q.min.z]));});
+ zip.file("README.txt",`Balloon letter frame\nFrame ${m.P.W} x ${m.P.Hf} mm, border ${m.P.b} mm\nLetter height ${m.P.H} mm, puffiness ${m.puff}\nAssembly: drop the backplate into the frame onto the ledge, then glue the letters (flat side down) onto the backplate.\nLetters are in reading order (right to left for Hebrew).\n`);
+ const blob=await zip.generateAsync({type:"blob"});$("busy").classList.remove("on");
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="balloon-frame.zip";document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);$("dlNote").textContent=t("dlOk");};
+applyLang();renderUps();
+}
+</script>
+</body>
+</html>
